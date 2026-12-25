@@ -1,0 +1,389 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Temperature log | Frostline</title>
+<style>
+:root{
+  color-scheme:dark;
+  --bg:#13181d;
+  --line:#313a41;
+  --ink:#f1f5f7;
+  --muted:#a0aeb9;
+  --accent:#79d6ea;
+  --warm:#ff9979;
+  --mono:Consolas,"SFMono-Regular",monospace;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 "Segoe UI",Arial,sans-serif}
+main,.top{width:min(1360px,93%);margin:auto}
+header{border-bottom:1px solid var(--line)}
+.top,.brand,.head,.key,.tabs,.legend,.status,footer{display:flex;align-items:center}
+.top{min-height:56px;gap:18px}
+.brand{font-size:19px;font-weight:650;letter-spacing:-.7px;gap:9px}
+.brand svg{color:var(--accent)}
+#filename{font:13px var(--mono);border-left:1px solid #48515a;padding-left:18px;overflow-wrap:anywhere}
+#sample,#filename,.status,.summary,footer{color:var(--muted)}
+#sample{font-size:12px}
+button,select{font:inherit;cursor:pointer;background:none;color:inherit;border:0}
+#download{margin-left:auto;display:flex;align-items:center;gap:8px;white-space:nowrap;padding:9px 0;font-size:13px}
+button:hover{color:var(--accent)}
+:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+h1,h2,p{margin:0}
+h1{font-size:26px;font-weight:600;letter-spacing:-.6px}
+.head{margin:22px 0 18px;gap:22px}
+#filter{order:1;margin-left:auto}
+#subtitle{color:#bcc8d0;font:14px var(--mono);margin-top:3px}
+#filter{padding:7px 12px;min-height:36px;border-radius:4px;border:1px solid #48545f;background:#1c242c;width:174px}
+#filter:hover{border-color:var(--accent)}
+.plot{border-block:1px solid #37424c;background:#101519}
+.key{justify-content:space-between;gap:12px;flex-wrap:wrap;padding:16px 14px 0}
+.legend{gap:10px 24px;flex-wrap:wrap;font-size:13px}
+.legend span,.device span{overflow-wrap:anywhere}
+.swatch{display:inline-block;background:var(--series);width:15px;height:3px;vertical-align:middle;margin:0 7px 2px 0}
+#limit{font:13px var(--mono);color:var(--warm)}
+#limit:before{content:"";display:inline-block;width:20px;vertical-align:middle;border-top:1px dashed;margin-right:8px}
+#chart{display:block;width:100%;height:clamp(245px,32vh,360px);touch-action:pan-y}
+#chart text{fill:var(--muted);font:12px var(--mono)}
+.status{border-top:1px solid var(--line);min-height:40px;padding:8px 14px;gap:8px 24px;justify-content:space-between;font-size:13px;flex-wrap:wrap}
+#cursor{color:#dee7ed;font:13px var(--mono);overflow-wrap:anywhere}
+#cursor:empty{display:none}
+.records{display:grid;grid-template-columns:minmax(0,1.8fr) minmax(345px,1fr);gap:4%;margin-top:20px}
+.log,.summary{min-width:0}
+.tabs,.summary h2{height:46px;border-bottom:1px solid #46515b;font-size:15px;font-weight:600;color:var(--ink)}
+.tabs{gap:25px}
+.tabs button{height:100%;padding:0 1px;color:#b5c1ca;border-bottom:2px solid transparent;font-size:14px;font-weight:500;white-space:nowrap}
+.tabs button[aria-pressed=true]{border-color:var(--accent);color:var(--ink)}
+.tabs button:hover{color:var(--accent)}
+.tabs span{font:13px var(--mono);color:var(--muted);margin-left:4px}
+.summary h2{display:flex;align-items:center}
+.scroll,#devices{overflow:auto;max-height:430px}
+table{width:100%;border-collapse:collapse;font:13px/1.45 var(--mono);text-align:left}
+th,td{padding:10px 12px 10px 0;overflow-wrap:anywhere}
+th,.labels{font:12px/1.5 "Segoe UI",sans-serif;color:var(--muted);position:sticky;top:0;background:var(--bg)}
+th:last-child,td:last-child{padding-right:0;text-align:right}
+td:first-child,td:nth-child(2){font:14px/1.4 "Segoe UI",sans-serif}
+#logTable[data-view=readings] td:nth-child(2){font:13px/1.4 var(--mono)}
+#logTable[data-view=issues] :is(th,td):last-child{text-align:left}
+td[colspan]{text-align:left;color:var(--muted)}
+tr,.device{border-bottom:1px solid var(--line)}
+tbody tr:hover,.device:not(.labels):hover{background:#1b232a}
+.hot{color:var(--warm)}
+.warn{color:#edce82}
+.hot:before,.warn:before{display:inline-block;vertical-align:middle;margin:0 8px 2px 0;content:"";width:6px;height:6px;border:1.5px solid currentColor}
+.hot:before{border-radius:50%}
+.warn:before{border-block:0;width:5px;height:9px}
+.device{display:grid;grid-template-columns:minmax(85px,1fr) repeat(2,56px) repeat(2,44px);gap:9px;align-items:center;text-align:right;padding:10px 0}
+.device:not(.labels){font:14px/1.4 var(--mono);color:var(--ink)}
+.device span:first-child{text-align:left;font-family:"Segoe UI",sans-serif}
+footer{padding:26px 0;justify-content:space-between;gap:10px;flex-wrap:wrap;font-size:12px}
+[hidden]{display:none!important}
+@media(max-width:980px){
+  .records{grid-template-columns:100%;gap:20px}
+  .device{grid-template-columns:minmax(90px,1.5fr) repeat(4,1fr)}
+}
+@media(max-width:650px){
+  .top{gap:12px;min-height:50px}
+  #filename{display:none}
+  .head{margin:16px 0;display:grid;grid-template-columns:1fr 125px;gap:5px}
+  h1{font-size:21px}
+  #subtitle{grid-row:2;grid-column:1/-1;font-size:13px}
+  #filter{grid-row:1;grid-column:2;width:100%;min-height:40px;padding:6px}
+  #chart{height:226px}
+  #chart text{font-size:11px}
+  .key{padding:12px 4px 0;gap:9px}
+  .legend{display:grid;width:100%;grid-template-columns:1fr 1fr;gap:6px 12px}
+  .status{padding:8px 4px;display:grid;font-size:12px;gap:5px}
+  #limit,#cursor{font-size:12px}
+  .records{margin-top:8px}
+  .tabs{gap:0;justify-content:space-between}
+  .tabs span{margin-left:0;font-size:12px}
+  .scroll{max-height:65vh}
+  .scroll:has(#logTable[data-view=events]){max-height:none}
+  table,tbody,tr{display:block}
+  thead{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+  tr{display:grid;grid-template-columns:1fr 1fr;gap:5px 12px;padding:12px 0}
+  td{padding:0;min-width:0}
+  td:nth-child(2){text-align:right}
+  td:nth-child(n+3),td[colspan],#logTable[data-view=issues] td{grid-column:1/-1}
+  td:nth-child(n+3),#logTable[data-view=issues] td:first-child{display:flex;justify-content:space-between}
+  td:nth-child(n+3):before,#logTable[data-view=issues] td:first-child:before{content:attr(data-label);font:12px "Segoe UI",sans-serif;color:var(--muted)}
+  #logTable[data-view=issues] td[colspan]:before{display:none}
+  .device{gap:5px}
+  .device:not(.labels){font-size:13px}
+  #download,#filter{min-height:44px}
+}
+@media(max-width:365px){#sample{display:none}.tabs button{font-size:13px}.device .swatch{width:9px;margin-right:4px}.device{grid-template-columns:1fr 51px 51px 34px 30px}}
+</style>
+</head>
+<body>
+<header>
+  <div class="top">
+    <div class="brand">
+      <svg width="30" height="22" viewBox="0 0 30 22" fill="none" stroke="currentColor" stroke-width="2.3" aria-hidden="true">
+        <path d="M0 13h7l4-9 6 14 4-9h9"/>
+      </svg>
+      Frostline
+    </div>
+    <span id="filename"></span>
+    <span id="sample">Sample data</span>
+    <button id="download"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></svg>Export JSON</button>
+  </div>
+</header>
+<main>
+  <div class="head">
+    <h1>Temperature log</h1>
+    <select id="filter" aria-label="Filter devices"><option value="">All devices</option></select>
+    <p id="subtitle"></p>
+  </div>
+  <section class="plot" aria-label="Temperature history">
+    <div class="key">
+      <div class="legend" id="legend"></div>
+      <span id="limit"></span>
+    </div>
+    <svg id="chart" role="img" aria-label="Temperature in Celsius over time. Rings mark heat alerts. Exact values are in Readings."></svg>
+    <div class="status">
+      <span id="cursor"></span>
+      <span id="rules"></span>
+    </div>
+  </section>
+  <div class="records">
+    <section class="log" aria-label="Records">
+      <div class="tabs">
+        <button data-tab="events">Events <span id="eventsCount"></span></button>
+        <button data-tab="readings">Readings <span id="readingsCount"></span></button>
+        <button data-tab="issues">File issues <span id="issuesCount"></span></button>
+      </div>
+      <div class="scroll" tabindex="0" role="region" aria-label="Scrollable records">
+        <table id="logTable"><thead></thead><tbody></tbody></table>
+      </div>
+    </section>
+    <section class="summary" aria-label="Device summary">
+      <h2>Devices</h2>
+      <div id="devices"></div>
+    </section>
+  </div>
+  <footer>
+    <span>Times in UTC. Breaks in the lines indicate missing readings.</span>
+    <span id="totals"></span>
+  </footer>
+</main>
+<script type="application/json" id="data">{"events": [["Cooler 01", "warm", "2026-12-01T08:35:00+00:00", "2026-12-01T08:45:00+00:00"], ["Cooler 01", "warm", "2026-12-01T10:35:00+00:00", "2026-12-01T10:45:00+00:00"], ["Cooler 02", "gap", "2026-12-01T09:30:00+00:00", "2026-12-01T09:50:00+00:00"], ["Cooler 02", "warm", "2026-12-01T11:10:00+00:00", "2026-12-01T11:20:00+00:00"], ["Cooler 03", "gap", "2026-12-01T10:45:00+00:00", "2026-12-01T11:10:00+00:00"]], "duplicates": 2, "invalid": 2, "readings": {"Cooler 01": [["2026-12-01T08:00:00+00:00", 4.6], ["2026-12-01T08:05:00+00:00", 5.4], ["2026-12-01T08:10:00+00:00", 5.8], ["2026-12-01T08:15:00+00:00", 5.7], ["2026-12-01T08:20:00+00:00", 5.2], ["2026-12-01T08:25:00+00:00", 4.8], ["2026-12-01T08:30:00+00:00", 6.5], ["2026-12-01T08:35:00+00:00", 7.3], ["2026-12-01T08:40:00+00:00", 8.6], ["2026-12-01T08:45:00+00:00", 9.2], ["2026-12-01T08:50:00+00:00", 8.7], ["2026-12-01T08:55:00+00:00", 7.7], ["2026-12-01T09:00:00+00:00", 6.9], ["2026-12-01T09:05:00+00:00", 6.0], ["2026-12-01T09:10:00+00:00", 3.6], ["2026-12-01T09:15:00+00:00", 3.9], ["2026-12-01T09:20:00+00:00", 4.1], ["2026-12-01T09:25:00+00:00", 5.1], ["2026-12-01T09:30:00+00:00", 5.5], ["2026-12-01T09:35:00+00:00", 5.6], ["2026-12-01T09:40:00+00:00", 5.6], ["2026-12-01T09:45:00+00:00", 5.0], ["2026-12-01T09:50:00+00:00", 4.5], ["2026-12-01T09:55:00+00:00", 4.1], ["2026-12-01T10:00:00+00:00", 4.0], ["2026-12-01T10:05:00+00:00", 3.9], ["2026-12-01T10:10:00+00:00", 4.3], ["2026-12-01T10:15:00+00:00", 4.7], ["2026-12-01T10:20:00+00:00", 5.0], ["2026-12-01T10:25:00+00:00", 4.9], ["2026-12-01T10:30:00+00:00", 6.3], ["2026-12-01T10:35:00+00:00", 7.4], ["2026-12-01T10:40:00+00:00", 8.2], ["2026-12-01T10:45:00+00:00", 8.8], ["2026-12-01T10:50:00+00:00", 8.0], ["2026-12-01T10:55:00+00:00", 7.2], ["2026-12-01T11:00:00+00:00", 6.4], ["2026-12-01T11:05:00+00:00", 5.9], ["2026-12-01T11:10:00+00:00", 4.8], ["2026-12-01T11:15:00+00:00", 4.1], ["2026-12-01T11:20:00+00:00", 3.4], ["2026-12-01T11:25:00+00:00", 3.5], ["2026-12-01T11:30:00+00:00", 3.9], ["2026-12-01T11:35:00+00:00", 4.6], ["2026-12-01T11:40:00+00:00", 4.8], ["2026-12-01T11:45:00+00:00", 5.3], ["2026-12-01T11:50:00+00:00", 5.0], ["2026-12-01T11:55:00+00:00", 4.7], ["2026-12-01T12:00:00+00:00", 4.1]], "Cooler 02": [["2026-12-01T08:00:00+00:00", 5.4], ["2026-12-01T08:05:00+00:00", 5.5], ["2026-12-01T08:10:00+00:00", 5.1], ["2026-12-01T08:15:00+00:00", 4.6], ["2026-12-01T08:20:00+00:00", 4.3], ["2026-12-01T08:25:00+00:00", 3.8], ["2026-12-01T08:30:00+00:00", 3.5], ["2026-12-01T08:35:00+00:00", 4.0], ["2026-12-01T08:40:00+00:00", 4.2], ["2026-12-01T08:45:00+00:00", 4.8], ["2026-12-01T08:50:00+00:00", 4.5], ["2026-12-01T08:55:00+00:00", 4.2], ["2026-12-01T09:00:00+00:00", 3.8], ["2026-12-01T09:05:00+00:00", 3.5], ["2026-12-01T09:10:00+00:00", 4.0], ["2026-12-01T09:15:00+00:00", 4.2], ["2026-12-01T09:20:00+00:00", 6.0], ["2026-12-01T09:25:00+00:00", 7.3], ["2026-12-01T09:30:00+00:00", 7.6], ["2026-12-01T09:50:00+00:00", 7.8], ["2026-12-01T09:55:00+00:00", 6.7], ["2026-12-01T10:00:00+00:00", 5.9], ["2026-12-01T10:05:00+00:00", 4.6], ["2026-12-01T10:10:00+00:00", 4.9], ["2026-12-01T10:15:00+00:00", 4.9], ["2026-12-01T10:20:00+00:00", 4.3], ["2026-12-01T10:25:00+00:00", 4.4], ["2026-12-01T10:30:00+00:00", 3.9], ["2026-12-01T10:35:00+00:00", 4.3], ["2026-12-01T10:40:00+00:00", 4.6], ["2026-12-01T10:45:00+00:00", 4.9], ["2026-12-01T10:50:00+00:00", 5.5], ["2026-12-01T10:55:00+00:00", 5.4], ["2026-12-01T11:00:00+00:00", 4.5], ["2026-12-01T11:05:00+00:00", 6.4], ["2026-12-01T11:10:00+00:00", 7.5], ["2026-12-01T11:15:00+00:00", 8.2], ["2026-12-01T11:20:00+00:00", 9.0], ["2026-12-01T11:25:00+00:00", 9.4], ["2026-12-01T11:30:00+00:00", 8.4], ["2026-12-01T11:35:00+00:00", 7.9], ["2026-12-01T11:40:00+00:00", 6.8], ["2026-12-01T11:45:00+00:00", 5.9], ["2026-12-01T11:50:00+00:00", 4.6], ["2026-12-01T11:55:00+00:00", 4.1], ["2026-12-01T12:00:00+00:00", 4.3]], "Cooler 03": [["2026-12-01T08:00:00+00:00", 5.4], ["2026-12-01T08:05:00+00:00", 4.6], ["2026-12-01T08:10:00+00:00", 4.0], ["2026-12-01T08:15:00+00:00", 3.3], ["2026-12-01T08:20:00+00:00", 3.1], ["2026-12-01T08:25:00+00:00", 3.2], ["2026-12-01T08:30:00+00:00", 3.8], ["2026-12-01T08:35:00+00:00", 4.4], ["2026-12-01T08:40:00+00:00", 4.3], ["2026-12-01T08:45:00+00:00", 4.6], ["2026-12-01T08:50:00+00:00", 4.1], ["2026-12-01T08:55:00+00:00", 3.6], ["2026-12-01T09:00:00+00:00", 3.9], ["2026-12-01T09:05:00+00:00", 3.8], ["2026-12-01T09:10:00+00:00", 4.2], ["2026-12-01T09:15:00+00:00", 5.0], ["2026-12-01T09:20:00+00:00", 5.2], ["2026-12-01T09:25:00+00:00", 5.1], ["2026-12-01T09:30:00+00:00", 4.5], ["2026-12-01T09:35:00+00:00", 6.2], ["2026-12-01T09:40:00+00:00", 7.5], ["2026-12-01T09:45:00+00:00", 6.1], ["2026-12-01T09:50:00+00:00", 3.3], ["2026-12-01T09:55:00+00:00", 4.0], ["2026-12-01T10:00:00+00:00", 4.4], ["2026-12-01T10:05:00+00:00", 4.9], ["2026-12-01T10:10:00+00:00", 4.9], ["2026-12-01T10:15:00+00:00", 4.5], ["2026-12-01T10:20:00+00:00", 4.0], ["2026-12-01T10:25:00+00:00", 3.9], ["2026-12-01T10:30:00+00:00", 4.0], ["2026-12-01T10:35:00+00:00", 4.3], ["2026-12-01T10:40:00+00:00", 4.8], ["2026-12-01T10:45:00+00:00", 5.0], ["2026-12-01T11:10:00+00:00", 2.9], ["2026-12-01T11:15:00+00:00", 3.4], ["2026-12-01T11:20:00+00:00", 4.2], ["2026-12-01T11:25:00+00:00", 4.8], ["2026-12-01T11:30:00+00:00", 4.9], ["2026-12-01T11:35:00+00:00", 5.1], ["2026-12-01T11:40:00+00:00", 4.3], ["2026-12-01T11:45:00+00:00", 3.9], ["2026-12-01T11:50:00+00:00", 3.7], ["2026-12-01T11:55:00+00:00", 3.6], ["2026-12-01T12:00:00+00:00", 3.9]], "Cooler 04": [["2026-12-01T08:00:00+00:00", 4.2], ["2026-12-01T08:05:00+00:00", 3.3], ["2026-12-01T08:10:00+00:00", 2.7], ["2026-12-01T08:15:00+00:00", 2.8], ["2026-12-01T08:20:00+00:00", 3.2], ["2026-12-01T08:25:00+00:00", 3.7], ["2026-12-01T08:30:00+00:00", 4.1], ["2026-12-01T08:35:00+00:00", 4.6], ["2026-12-01T08:40:00+00:00", 4.2], ["2026-12-01T08:45:00+00:00", 3.9], ["2026-12-01T08:50:00+00:00", 3.8], ["2026-12-01T08:55:00+00:00", 3.7], ["2026-12-01T09:00:00+00:00", 3.9], ["2026-12-01T09:05:00+00:00", 4.3], ["2026-12-01T09:10:00+00:00", 4.5], ["2026-12-01T09:15:00+00:00", 4.9], ["2026-12-01T09:20:00+00:00", 4.2], ["2026-12-01T09:25:00+00:00", 3.6], ["2026-12-01T09:30:00+00:00", 3.2], ["2026-12-01T09:35:00+00:00", 2.7], ["2026-12-01T09:40:00+00:00", 3.1], ["2026-12-01T09:45:00+00:00", 3.2], ["2026-12-01T09:50:00+00:00", 4.1], ["2026-12-01T09:55:00+00:00", 4.6], ["2026-12-01T10:00:00+00:00", 4.9], ["2026-12-01T10:05:00+00:00", 4.4], ["2026-12-01T10:10:00+00:00", 4.4], ["2026-12-01T10:15:00+00:00", 3.9], ["2026-12-01T10:20:00+00:00", 3.6], ["2026-12-01T10:25:00+00:00", 3.9], ["2026-12-01T10:30:00+00:00", 4.1], ["2026-12-01T10:35:00+00:00", 4.4], ["2026-12-01T10:40:00+00:00", 4.4], ["2026-12-01T10:45:00+00:00", 4.0], ["2026-12-01T10:50:00+00:00", 3.6], ["2026-12-01T10:55:00+00:00", 3.2], ["2026-12-01T11:00:00+00:00", 2.9], ["2026-12-01T11:05:00+00:00", 3.0], ["2026-12-01T11:10:00+00:00", 3.5], ["2026-12-01T11:15:00+00:00", 4.1], ["2026-12-01T11:20:00+00:00", 4.6], ["2026-12-01T11:25:00+00:00", 5.0], ["2026-12-01T11:30:00+00:00", 4.6], ["2026-12-01T11:35:00+00:00", 4.0], ["2026-12-01T11:40:00+00:00", 3.8], ["2026-12-01T11:45:00+00:00", 3.6], ["2026-12-01T11:50:00+00:00", 3.6], ["2026-12-01T11:55:00+00:00", 3.9], ["2026-12-01T12:00:00+00:00", 4.4]]}, "issues": [[31, "Duplicate reading for Cooler 01"], [57, "Expected a finite temperature in Celsius"], [108, "Duplicate reading for Cooler 03"], [142, "Expected an ISO timestamp with a time zone"]], "source": "coolers.csv", "threshold": 7, "duration": 10, "max_gap": 6, "sample": true}</script>
+<script>
+"use strict";
+const byId = id => document.getElementById(id);
+const data = JSON.parse(byId("data").textContent);
+byId("sample").hidden = !data.sample;
+byId("download").onclick = () => {
+  const link = document.createElement("a");
+  link.href = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], {type:"application/json"}));
+  link.download = "frostline-report.json";
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+};
+
+function append(parent, tag, text, className = "") {
+  const el = document.createElement(tag);
+  el.textContent = text;
+  el.className = className;
+  parent.append(el);
+  return el;
+}
+
+function table(headers, rows) {
+  const head = document.querySelector("thead");
+  const body = document.querySelector("tbody");
+  head.replaceChildren();
+  body.replaceChildren();
+  const top = head.insertRow();
+  for (const header of headers) append(top, "th", header);
+  for (const row of rows) {
+    const tr = body.insertRow();
+    for (const [index, value] of row.entries()) {
+      const cell = tr.insertCell();
+      cell.dataset.label = headers[index];
+      if (value instanceof Node) cell.append(value);
+      else cell.textContent = value;
+    }
+  }
+  if (!rows.length) {
+    const cell = body.insertRow().insertCell();
+    cell.colSpan = headers.length;
+    cell.textContent = current === "issues" ? "All source records passed validation."
+      : filter.value ? "No events for this device. Choose All devices to check the rest." : "No heat alerts or gaps in this file.";
+  }
+  document.querySelector(".scroll").scrollTop = 0;
+}
+
+const tabs = document.querySelectorAll("[data-tab]");
+let current = tabs[0].dataset.tab;
+for (const tab of tabs) {
+  tab.onclick = () => {
+    current = tab.dataset.tab;
+    renderTable();
+  };
+}
+
+const names = Object.keys(data.readings);
+const colors = ["#73dbea", "#f0bb61", "#c7a6fe", "#7dca92", "#ed91c2"];
+const color = name => colors[names.indexOf(name) % colors.length];
+const filter = byId("filter");
+for (const name of names) filter.add(new Option(name, name));
+const temp = value => value + " °C";
+const utc = value => new Date(value).toISOString().slice(0, 19).replace("T", " ");
+const stamp = value => Date.parse(value);
+const dot = (element, name) => {
+  const marker = document.createElement("i");
+  marker.className = "swatch";
+  marker.style.setProperty("--series", color(name));
+  element.prepend(marker);
+};
+byId("rules").textContent = "Alert after " + data.duration + " min above " + temp(data.threshold)
+  + " · Gap over " + data.max_gap + " min";
+byId("filename").textContent = data.source;
+byId("limit").textContent = temp(data.threshold) + " limit";
+byId("issuesCount").textContent = data.issues.length;
+let devices, events, readings, singleDay;
+
+function renderTable() {
+  byId("logTable").dataset.view = current;
+  for (const tab of tabs) tab.setAttribute("aria-pressed", tab.dataset.tab === current);
+  if (current === "issues") {
+    table(["Source record", "Reason for skipping"], data.issues);
+  } else if (current === "readings") {
+    table(["Device", "Time (UTC)", "Temperature"], readings.map(([name, time, value]) =>
+      [name, utc(time), temp(value)]));
+  } else {
+    const formatTime = time => singleDay ? utc(time).slice(11) : utc(time);
+    table(["Device", "Event", "Start (UTC)", "Detected (UTC)", "Elapsed"], events.map(([name, type, start, end]) => {
+      const badge = document.createElement("span");
+      badge.className = type === "warm" ? "hot" : "warn";
+      badge.textContent = type === "warm" ? "Heat alert" : "Data gap";
+      return [name, badge, formatTime(start), formatTime(end), +((stamp(end) - stamp(start)) / 60000).toFixed(2) + " min"];
+    }));
+  }
+}
+
+function update() {
+  devices = filter.value ? [filter.value] : names;
+  events = data.events.filter(row => devices.includes(row[0])).sort((a,b) => stamp(a[3]) - stamp(b[3]));
+  readings = devices.flatMap(name => data.readings[name].map(row => [name, ...row]))
+    .sort((a,b) => stamp(a[1]) - stamp(b[1]));
+  const alarms = events.filter(row => row[1] === "warm").length;
+  const gaps = events.length - alarms;
+  const label = (n, text) => n + " " + text + (n === 1 ? "" : "s");
+  byId("totals").textContent = [label(devices.length, "device"), label(alarms, "heat alert"), label(gaps, "gap")].join(" · ");
+  byId("readingsCount").textContent = readings.length;
+  byId("eventsCount").textContent = events.length;
+  const first = readings[0][1], last = readings.at(-1)[1];
+  singleDay = first.slice(0,10) === last.slice(0,10);
+  const day = time => new Date(time).toLocaleDateString("en-GB", {day:"numeric",month:"short",year:"numeric",timeZone:"UTC"});
+  byId("subtitle").textContent = day(first) + "   " + first.slice(11,16)
+    + (first === last ? "" : " – " + (singleDay ? "" : day(last) + " ") + last.slice(11,16)) + " UTC";
+  byId("devices").replaceChildren();
+  const labels = append(byId("devices"), "div", "", "device labels");
+  for (const title of ["Device", "Last °C", "Peak °C", "Alerts", "Gaps"]) append(labels, "span", title);
+  byId("legend").replaceChildren();
+  for (const name of devices) {
+    const points = data.readings[name];
+    const peak = points.reduce((max, point) => Math.max(max, point[1]), -Infinity);
+    const alerts = events.filter(row => row[0] === name && row[1] === "warm").length;
+    const gaps = events.filter(row => row[0] === name && row[1] === "gap").length;
+    const row = append(byId("devices"), "div", "", "device");
+    dot(append(row, "span", name), name);
+    const format = v => Number.isInteger(v) ? v.toFixed(1) : v;
+    append(row, "span", format(points.at(-1)[1]));
+    append(row, "span", format(peak));
+    append(row, "span", alerts || "–");
+    append(row, "span", gaps || "–");
+    dot(append(byId("legend"), "span", name), name);
+  }
+  renderTable();
+  draw();
+}
+
+const chart = byId("chart");
+function draw() {
+  chart.replaceChildren();
+  const width = chart.clientWidth, left = width < 500 ? 30 : 44, right = width - 23;
+  const bottom = chart.clientHeight - 33;
+  const first = stamp(readings[0][1]), last = stamp(readings.at(-1)[1]);
+  let low = data.threshold, high = data.threshold;
+  for (const [, , value] of readings) {
+    low = Math.min(low, value);
+    high = Math.max(high, value);
+  }
+  low = Math.floor(low - 0.3);
+  const step = Math.ceil((high + 0.3 - low) / 5);
+  const x = t => first === last ? (left + right) / 2 : left + (t - first) / (last - first) * (right - left);
+  const y = v => bottom - (v - low) * (bottom - 22) / (5 * step);
+  function svg(tag, attrs, text = "") {
+    const el = document.createElementNS(chart.namespaceURI, tag);
+    for (const [k,v] of Object.entries(attrs)) el.setAttribute(k, v);
+    el.textContent = text;
+    chart.append(el);
+    return el;
+  }
+  svg("rect", {x:left, y:22, width:right-left, height:y(data.threshold)-22, fill:"#ff9872", opacity:.045});
+  for (let i=0; i<=5; i++) {
+    const v = low + i * step;
+    svg("line", {x1:left, x2:right, y1:y(v), y2:y(v), stroke:"#31373d"});
+    svg("text", {x:left-8, y:y(v)+4, "text-anchor":"end"}, v + "°");
+  }
+  const ticks = width < 500 ? 4 : 8;
+  for (let i=0; i<=ticks; i++) {
+    const t = first + i * (last - first) / ticks;
+    const label = last-first >= 86400000 ? utc(t).slice(5,10) : utc(t).slice(11,16);
+    svg("line", {x1:x(t), x2:x(t), y1:22, y2:bottom, stroke:"#282f35"});
+    svg("text", {x:x(t), y:bottom+22, "text-anchor":"middle"}, label);
+    if (first === last) break;
+  }
+  svg("line", {x1:left, x2:right, y1:y(data.threshold), y2:y(data.threshold),
+    stroke:"#eb8f72", "stroke-dasharray":"6 5", "stroke-width":1.2});
+  for (const name of devices) {
+    const alerts = new Set(events.filter(([device, kind]) => device === name && kind === "warm").map(row => row[3]));
+    const markers = [];
+    let path = "", previous = -Infinity;
+    for (const [time, value] of data.readings[name]) {
+      const t = stamp(time);
+      const gap = t - previous > data.max_gap * 60000;
+      path += (gap ? "M" : "L") + x(t) + " " + y(value);
+      if (alerts.has(time)) markers.push([x(t), y(value)]);
+      if (gap || t === last) svg("circle", {cx:x(t), cy:y(value), r:2.5, fill:color(name)});
+      previous = t;
+    }
+    svg("path", {d:path, stroke:color(name), "stroke-width":2.1, "stroke-linejoin":"round", fill:"none"});
+    for (const [cx,cy] of markers) svg("circle", {cx, cy, r:4.5, fill:"#101519", stroke:color(name), "stroke-width":2.5});
+  }
+  const guide = svg("line", {y1:22, y2:bottom, stroke:"#98a8b5", "stroke-dasharray":"3 3", visibility:"hidden"});
+  const cursor = svg("circle", {r:5, stroke:"white", "stroke-width":2, visibility:"hidden"});
+  const hint = byId("cursor");
+  const clear = () => {
+    cursor.setAttribute("visibility", "hidden");
+    guide.setAttribute("visibility", "hidden");
+    hint.textContent = events.some(row => row[1] === "warm") ? "○  Confirmed heat alerts" : "No heat alerts";
+  };
+  chart.onpointerleave = clear;
+  clear();
+  chart.onpointermove = event => {
+    const rect = chart.getBoundingClientRect();
+    const distance = ([,time,v]) => Math.hypot(event.clientX - rect.left - x(stamp(time)), event.clientY - rect.top - y(v));
+    const [name,time,v] = readings.reduce((a,b) => distance(a) < distance(b) ? a : b);
+    guide.setAttribute("x1", x(stamp(time)));
+    guide.setAttribute("x2", x(stamp(time)));
+    guide.setAttribute("visibility", "visible");
+    cursor.setAttribute("cx", x(stamp(time)));
+    cursor.setAttribute("cy", y(v));
+    cursor.setAttribute("fill", color(name));
+    cursor.setAttribute("visibility", "visible");
+    hint.textContent = name + " · " + utc(time) + " UTC · " + temp(v);
+  };
+  chart.onclick = chart.onpointermove;
+}
+filter.onchange = update;
+update();
+new ResizeObserver(draw).observe(chart);
+</script>
+</body>
+</html>
